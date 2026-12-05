@@ -15,7 +15,9 @@ from openpyxl.utils.exceptions import InvalidFileException
 
 from cleaning import CleanedTable, TableHeaderError, clean_table
 from github_data import add_supplement, github_dataset, supplementary_dataset
+from indicators import INDICATORS, STRUCTURE_LABEL, STRUCTURE_SECTORS
 from passport import build_passport
+from region_map import MAP_ICON, map_context, map_records
 from regions import normalize_region
 from table_reader import iter_csv_rows, iter_xlsx_rows
 from web_result import make_passport_csv, passport_context
@@ -33,7 +35,31 @@ templates = Jinja2Templates(directory=WEB_DIR)
 
 @app.get("/", include_in_schema=False)
 def home(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(request, "index.html")
+    return templates.TemplateResponse(request, "index.html", {"map_icon": MAP_ICON})
+
+
+@app.get("/map", response_class=HTMLResponse, include_in_schema=False)
+def heatmap(
+    request: Request, indicator: str = "average_wage_rub", year: SelectedYear = None,
+    region: str = "Челябинская область",
+) -> HTMLResponse:
+    if indicator not in INDICATORS:
+        raise HTTPException(422, "Выберите показатель из списка на карте.")
+    base, mode = github_dataset()
+    extra, _ = supplementary_dataset()
+    records = map_records(base, extra)
+    years = sorted({row["year"] for row in records}, reverse=True)
+    year = year if year in years else years[0]
+    context = map_context(records, indicator, year)
+    default_tile = next(item for item in context["tiles"] if item["tile"].label == "ЧЕЛ")
+    selected = next((item for item in context["tiles"] if item["tile"].region == region), default_tile)
+    return templates.TemplateResponse(request, "map.html", {
+        **context, "years": years, "year": year, "selected_indicator": indicator,
+        "metrics": {code: metric.name for code, metric in INDICATORS.items() if code not in STRUCTURE_SECTORS},
+        "sector_label": STRUCTURE_LABEL, "sectors": STRUCTURE_SECTORS,
+        "selected": selected,
+        "snapshot": mode == "github-snapshot",
+    })
 
 
 @app.get("/example.csv", include_in_schema=False)

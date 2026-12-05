@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Тепловая карта регионов</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/map.css">
+  <script src="/static/map.js" defer></script>
+</head>
+<body>
+  <header class="page-header">
+    <div class="page-width map-page-width header-row">
+      <h1>Тепловая карта регионов</h1>
+      <nav class="header-links" aria-label="Разделы сервиса">
+        <a href="/">Мини-паспорт региона</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-width map-page-width map-workspace">
+    <section class="section" aria-label="Фильтры карты">
+      <form class="map-filters" action="/map" method="get">
+        <input id="map-selected-region" type="hidden" name="region" value="{{ selected.tile.region }}">
+        <div class="field">
+          <label for="map-indicator">Показатель</label>
+          <select id="map-indicator" name="indicator">
+            {% for code, name in metrics.items() %}
+            <option value="{{ code }}"{% if code == selected_indicator %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+            <optgroup label="{{ sector_label }}">
+              {% for code, name in sectors.items() %}
+              <option value="{{ code }}"{% if code == selected_indicator %} selected{% endif %}>{{ name }}</option>
+              {% endfor %}
+            </optgroup>
+          </select>
+        </div>
+        <div class="field">
+          <label for="map-year">Год</label>
+          <select id="map-year" name="year">
+            {% for available_year in years %}
+            <option value="{{ available_year }}"{% if available_year == year %} selected{% endif %}>{{ available_year }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="submit-button" type="submit">Показать</button>
+      </form>
+    </section>
+
+    <section class="section map-section" aria-labelledby="map-title">
+      <div class="map-toolbar">
+        <div>
+          <h2 id="map-title">{{ metrics.get(selected_indicator) or sectors[selected_indicator] }}</h2>
+          <p class="note map-coverage">{{ year }} · Есть данные по {{ count }} из {{ tiles | length }} регионов{% if snapshot %} · Сохранённая копия{% endif %}</p>
+        </div>
+        <form class="map-search" id="map-search" role="search" hidden>
+          <label class="visually-hidden" for="map-region-search">Название региона</label>
+          <input id="map-region-search" type="search" list="map-regions" placeholder="Название региона" required>
+          <datalist id="map-regions">
+            {% for item in tiles %}<option value="{{ item.tile.region }}">{% endfor %}
+          </datalist>
+          <button type="submit">Найти</button>
+        </form>
+      </div>
+
+      <div class="map-content">
+        <div class="map-scroll" role="region" aria-label="Схема размещения регионов с запада на восток" tabindex="0">
+          <div class="map-grid" id="region-tiles" style="--map-rows: {{ map_rows }}; --map-columns: {{ map_columns }};">
+            {% for item in tiles %}
+            <button type="button" class="region-tile{% if not item.available %} region-tile-missing{% elif item.dark %} region-tile-dark{% endif %}"
+              style="--row: {{ item.tile.row }}; --column: {{ item.tile.column }};{% if item.available %} --tile-color: {{ item.color }};{% endif %}"
+              title="{{ item.tile.region }} · {{ item.value }}" aria-label="{{ item.tile.region }} · {{ item.value }}"
+              aria-pressed="{{ 'true' if item == selected else 'false' }}"
+              data-region="{{ item.tile.region }}" data-value="{{ item.value }}" data-change="{{ item.change }}"
+              data-rank="{{ item.rank }}" data-source="{{ item.tile.source }}"
+              data-passport-region="{{ item.passport_region }}" data-code="{{ item.tile.label }}">
+              {{ item.tile.label }}
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+        <aside class="map-region" id="map-region" aria-label="Выбранный регион" aria-live="polite">
+          <h3 id="map-region-name">{{ selected.tile.region }}</h3>
+          <p class="note" id="map-region-source"{% if not selected.tile.source %} hidden{% endif %}>{{ selected.tile.source }}</p>
+          <p class="map-region-value" id="map-region-value">{{ selected.value }}</p>
+          <dl>
+            <div><dt>К прошлому году</dt><dd id="map-region-change">{{ selected.change }}</dd></div>
+            <div><dt>Место среди регионов</dt><dd id="map-region-rank">{{ selected.rank }}</dd></div>
+          </dl>
+          <a id="map-passport-link" href="/?region={{ selected.passport_region | urlencode }}&amp;year={{ year }}"{% if not selected.passport_region %} hidden{% endif %}>Открыть мини-паспорт</a>
+        </aside>
+      </div>
+
+      <div class="map-legend" aria-label="Шкала значений">
+        {% if legend %}
+        {% if unit %}<span class="note">{{ unit }}</span>{% endif %}
+        {% for band in legend %}
+          <span><i class="map-swatch" style="--tile-color: {{ band.color }}"></i>{{ band.start }}{% if band.start != band.end %} – {{ band.end }}{% endif %}</span>
+        {% endfor %}
+        {% endif %}
+        <span><i class="map-swatch region-tile-missing"></i>Нет данных</span>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

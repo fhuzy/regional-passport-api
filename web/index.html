@@ -11,7 +11,16 @@
   <header class="page-header">
     <div class="page-width header-row">
       <h1>Мини-паспорт региона</h1>
-      <a href="/docs">Документация API</a>
+      <nav class="header-links" aria-label="Разделы сервиса">
+        <a class="map-nav-link" href="/map">
+          <span class="map-nav-icon" aria-hidden="true">
+            {% for row, column in map_icon %}<i style="grid-area: {{ row }} / {{ column }}"></i>{% endfor %}
+          </span>
+          Тепловая карта
+          <span class="map-nav-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a href="/docs">Документация API</a>
+      </nav>
     </div>
   </header>
 

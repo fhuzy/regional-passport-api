@@ -17,6 +17,12 @@ const downloadErrors = document.querySelector("#download-errors");
 const regionalOrigins = new WeakMap();
 const supplementOrigins = new WeakMap();
 const numberFormat = new Intl.NumberFormat("ru-RU");
+const githubSource = {
+    path: "/github-rosstat.csv",
+    filename: "github_rosstat_2019_2023.csv",
+    label: "Таблицы Росстата с GitHub",
+    failure: "Не удалось загрузить таблицы Росстата с GitHub.",
+};
 
 let selectedFile = null;
 let datasetHeaderRow = 1;
@@ -126,7 +132,7 @@ function reportFailure(element, error, fallback) {
     showStatus(element, error instanceof TypeError ? fallback : error.message, "error");
 }
 
-async function loadDataset(file, source = null) {
+async function loadDataset(file, source = null, preset = null) {
     const request = startRequest();
     const { signal } = request;
     selectedFile = file;
@@ -135,6 +141,7 @@ async function loadDataset(file, source = null) {
     setYears();
     downloadErrors.hidden = true;
     clearPassport();
+    let openPreset = false;
 
     try {
         if (source) {
@@ -182,7 +189,14 @@ async function loadDataset(file, source = null) {
         } else {
             setRegions(data.regions, "Выберите регион");
             if (regional && data.regions.length === 1) regionSelect.value = data.regions[0];
+            if (preset && data.regions.includes(preset.region)) {
+                regionSelect.value = preset.region;
+                openPreset = true;
+            }
             setYears();
+            if (openPreset && datasetYears[preset.region]?.includes(Number(preset.year))) {
+                yearSelect.value = preset.year;
+            }
             const origin = regional === "github" ? "Таблицы Росстата с GitHub. "
                 : regional === "github-snapshot" ? "Сохранённая копия таблиц с GitHub. " : "";
             const recordCount = numberFormat.format(data.record_count);
@@ -196,6 +210,7 @@ async function loadDataset(file, source = null) {
     } finally {
         finishRequest(request);
     }
+    if (openPreset && !signal.aborted) passportForm.requestSubmit();
 }
 
 fileInput.addEventListener("change", () => {
@@ -232,12 +247,7 @@ demoButton.addEventListener("click", () => loadDataset(null, {
     failure: "Не удалось загрузить пример Росстата.",
 }));
 
-githubButton.addEventListener("click", () => loadDataset(null, {
-    path: "/github-rosstat.csv",
-    filename: "github_rosstat_2019_2023.csv",
-    label: "Таблицы Росстата с GitHub",
-    failure: "Не удалось загрузить таблицы Росстата с GitHub.",
-}));
+githubButton.addEventListener("click", () => loadDataset(null, githubSource));
 
 headerRowInput.addEventListener("change", () => {
     if (selectedFile) loadDataset(selectedFile);
@@ -324,3 +334,8 @@ downloadErrors.addEventListener("click", () => {
         download("/clean", "row-errors.json", { report: true });
     }
 });
+
+const preset = new URLSearchParams(location.search);
+if (preset.has("region")) {
+    loadDataset(null, githubSource, { region: preset.get("region"), year: preset.get("year") });
+}
