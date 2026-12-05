@@ -264,6 +264,24 @@ h2 {
   margin-top: 5px;
 }
 
+.header-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 8px;
+}
+
+.header-setting input {
+  width: 6.5rem;
+  min-height: 34px;
+  padding-inline: 8px;
+  border: 1px solid #b9c6d3;
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: inherit;
+}
+
 .result-header {
   display: flex;
   flex-wrap: wrap;

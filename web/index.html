@@ -44,12 +44,17 @@
         </div>
         <p class="feedback" id="file-status" aria-live="polite"></p>
         <p class="feedback" id="app-message" role="status" aria-live="polite"></p>
-      </form>
 
-      <details class="format-details">
-        <summary>Формат таблицы</summary>
-        <p>В первой строке укажите <code>region</code>, <code>year</code>, <code>indicator</code> и <code>value</code>. Для численности населения укажите показатель <code>population</code> и значение в людях. В XLSX читается первый лист.</p>
-      </details>
+        <details class="format-details">
+          <summary>Формат таблицы и заголовок</summary>
+          <p>Подходят столбцы «Регион», «Год», «Показатель», «Значение». Можно также указать «Регион», «Показатель» и отдельные столбцы с годами. Для численности используйте показатель <code>population</code> и значение в людях.</p>
+          <div class="header-setting">
+            <label for="header-row">Номер строки заголовка</label>
+            <input id="header-row" type="number" min="1" step="1" value="1" required>
+          </div>
+          <p>Измените номер, если над заголовком есть название таблицы или примечание. В XLSX читается первый лист.</p>
+        </details>
+      </form>
     </section>
 
     <section class="section" aria-label="Результат расчёта">

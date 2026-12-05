@@ -4,6 +4,7 @@ const dropZone = document.querySelector("#drop-zone");
 const fileName = document.querySelector("#file-name");
 const demoButton = document.querySelector("#demo-button");
 const fileStatus = document.querySelector("#file-status");
+const headerRowInput = document.querySelector("#header-row");
 const regionSelect = document.querySelector("#region-select");
 const submitButton = document.querySelector("#submit-button");
 const appMessage = document.querySelector("#app-message");
@@ -24,6 +25,7 @@ const indicators = new Map([
 ]);
 
 let selectedFile = null;
+let datasetHeaderRow = 1;
 let rowErrors = [];
 let currentPassport = null;
 let activeRequest = null;
@@ -92,14 +94,15 @@ function errorMessage(detail) {
     return "";
 }
 
-async function postTable(path, file, signal, region = "") {
+async function postTable(path, file, signal, { headerRow = 1, region = "" } = {}) {
     const formData = new FormData();
     formData.append("file", file);
     if (region) {
         formData.append("region", region);
     }
 
-    const response = await fetch(path, { method: "POST", body: formData, signal });
+    const url = headerRow === 1 ? path : `${path}?header_row=${headerRow}`;
+    const response = await fetch(url, { method: "POST", body: formData, signal });
     const data = await response.json().catch(() => null);
     if (!response.ok) {
         const error = new Error(errorMessage(data?.detail) || `Ошибка сервиса (${response.status}).`);
@@ -112,7 +115,7 @@ async function postTable(path, file, signal, region = "") {
 async function loadDataset(file) {
     const request = startRequest();
     const { signal } = request;
-    selectedFile = null;
+    selectedFile = file;
     setRegions();
     setRowErrors([]);
     clearPassport();
@@ -121,24 +124,30 @@ async function loadDataset(file) {
         if (file === null) {
             fileName.textContent = "Пример Росстата";
             showStatus(fileStatus, "Загружаем пример…");
-            const response = await fetch("/example.csv", { signal });
+            const response = await fetch("/example-wide.csv", { signal });
             if (!response.ok) {
                 throw new Error("Не удалось загрузить пример Росстата.");
             }
             const content = await response.blob();
-            file = new File([content], "example_rosstat.csv", { type: "text/csv" });
+            file = new File([content], "example_rosstat_wide.csv", { type: "text/csv" });
         }
 
         if (signal.aborted) {
             return;
         }
+        selectedFile = file;
         fileName.textContent = file.name;
         if (!/\.(csv|xlsx)$/i.test(file.name)) {
             throw new Error("Выберите файл с расширением .csv или .xlsx.");
         }
 
+        const headerRow = headerRowInput.valueAsNumber;
+        if (!Number.isSafeInteger(headerRow) || headerRow < 1) {
+            throw new Error("Укажите положительный целый номер строки заголовка.");
+        }
+
         showStatus(fileStatus, "Читаем таблицу…");
-        const data = await postTable("/clean", file, signal);
+        const data = await postTable("/clean", file, signal, { headerRow });
         if (signal.aborted) {
             return;
         }
@@ -146,20 +155,20 @@ async function loadDataset(file) {
             throw new Error("Сервис вернул ответ в неожиданном формате.");
         }
 
-        selectedFile = file;
+        datasetHeaderRow = headerRow;
         setRowErrors(data.errors);
         const regions = [...new Set(data.records.map((record) => record.region))];
         regions.sort((first, second) => first.localeCompare(second, "ru-RU"));
         const errorCount = numberFormat.format(rowErrors.length);
         if (regions.length === 0) {
             setRegions([], "В таблице нет доступных регионов");
-            showStatus(fileStatus, `Нет корректных строк. Строк с ошибками — ${errorCount}.`, "error");
+            showStatus(fileStatus, `Нет записей для расчёта. Строк с ошибками — ${errorCount}.`, "error");
             return;
         }
 
         setRegions(regions, "Выберите регион");
         const validCount = numberFormat.format(data.records.length);
-        showStatus(fileStatus, `Корректных строк — ${validCount}, с ошибками — ${errorCount}.`, "success");
+        showStatus(fileStatus, `Записей для расчёта — ${validCount}, строк с ошибками — ${errorCount}.`, "success");
     } catch (error) {
         if (!signal.aborted) {
             showStatus(fileStatus, requestError(error, "Не удалось прочитать таблицу. Попробуйте ещё раз."), "error");
@@ -255,7 +264,16 @@ dropZone.addEventListener("drop", (event) => {
     }
 });
 
-demoButton.addEventListener("click", () => loadDataset(null));
+demoButton.addEventListener("click", () => {
+    headerRowInput.value = "1";
+    loadDataset(null);
+});
+
+headerRowInput.addEventListener("change", () => {
+    if (selectedFile) {
+        loadDataset(selectedFile);
+    }
+});
 
 regionSelect.addEventListener("change", () => {
     cancelRequest();
@@ -277,7 +295,7 @@ passportForm.addEventListener("submit", async (event) => {
     showStatus(appMessage, "Считаем показатели…");
 
     try {
-        const data = await postTable("/passport", selectedFile, signal, region);
+        const data = await postTable("/passport", selectedFile, signal, { headerRow: datasetHeaderRow, region });
         if (signal.aborted) {
             return;
         }
