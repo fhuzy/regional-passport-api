@@ -12,6 +12,7 @@ const passportResult = document.querySelector("#passport-result");
 const resultTitle = document.querySelector("#result-title");
 const resultSummary = document.querySelector("#result-summary");
 const resultBody = document.querySelector("#result-body");
+const downloadPassport = document.querySelector("#download-passport");
 const downloadErrors = document.querySelector("#download-errors");
 
 const numberFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
@@ -24,6 +25,7 @@ const indicators = new Map([
 
 let selectedFile = null;
 let rowErrors = [];
+let currentPassport = null;
 let activeRequest = null;
 
 function showStatus(element, message = "", tone = "") {
@@ -70,6 +72,7 @@ function setRowErrors(errors) {
 }
 
 function clearPassport() {
+    currentPassport = null;
     emptyState.hidden = false;
     passportResult.hidden = true;
     resultBody.replaceChildren();
@@ -287,6 +290,7 @@ passportForm.addEventListener("submit", async (event) => {
             return;
         }
         renderPassport(data);
+        currentPassport = data;
         showStatus(appMessage, `Паспорт региона «${data.region}» готов.`, "success");
     } catch (error) {
         if (!signal.aborted) {
@@ -300,17 +304,57 @@ passportForm.addEventListener("submit", async (event) => {
     }
 });
 
-downloadErrors.addEventListener("click", () => {
-    if (rowErrors.length === 0) {
-        return;
-    }
-    const report = new Blob([JSON.stringify(rowErrors, null, 2)], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(report);
+function saveDownload(content, filename, contentType) {
+    const blob = new Blob([content], { type: contentType });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "row-errors.json";
+    link.download = filename;
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function csvCell(value) {
+    if (typeof value === "number") {
+        return Number.isFinite(value) ? String(value).replace(".", ",") : "";
+    }
+
+    let text = value ?? "";
+    // Апостроф заставляет табличный редактор читать такое название как текст.
+    if (/^[\t\r\n]|^[\s\p{Cf}]*[=+\-@＝＋－＠]/u.test(text)) {
+        text = `'${text}`;
+    }
+    return /[;"\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+function passportCsv({ region, indicators: rows }) {
+    const columns = [
+        "Регион", "Показатель", "Единица измерения", "Год", "Значение", "Изменение к прошлому году, %",
+        "Место", "Регионов в сравнении", "На душу населения",
+    ];
+    const lines = [columns.join(";")];
+    for (const row of rows) {
+        const definition = indicators.get(row.indicator);
+        const values = [
+            region, definition?.name ?? row.indicator, definition?.unit, row.year, row.value,
+            row.change_percent, row.rank, row.compared_regions, row.per_capita,
+        ];
+        lines.push(values.map(csvCell).join(";"));
+    }
+    // BOM помогает Excel распознать кодировку с кириллицей.
+    return `\uFEFF${lines.join("\r\n")}\r\n`;
+}
+
+downloadPassport.addEventListener("click", () => {
+    if (currentPassport) {
+        saveDownload(passportCsv(currentPassport), "passport.csv", "text/csv;charset=utf-8");
+    }
+});
+
+downloadErrors.addEventListener("click", () => {
+    if (rowErrors.length > 0) {
+        saveDownload(JSON.stringify(rowErrors, null, 2), "row-errors.json", "application/json;charset=utf-8");
+    }
 });
