@@ -8,79 +8,80 @@
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <main class="workspace">
-    <header class="page-header">
-      <div>
-        <h1>Мини-паспорт региона</h1>
-        <p>Динамика показателей, место в рейтинге и значения на душу населения по данным Росстата.</p>
-      </div>
-      <a class="docs-link" href="/docs">Документация API <span aria-hidden="true">↗</span></a>
-    </header>
+  <header class="page-header">
+    <div class="page-width header-row">
+      <h1>Мини-паспорт региона</h1>
+      <a href="/docs">Документация API</a>
+    </div>
+  </header>
 
-    <div class="workspace-grid">
-      <section class="panel input-panel" aria-labelledby="input-title">
-        <h2 id="input-title">Исходные данные</h2>
+  <main class="page-width workspace">
+    <section class="section" aria-labelledby="input-title">
+      <h2 id="input-title">Исходные данные</h2>
 
-        <form id="passport-form">
-          <label class="drop-zone" id="drop-zone" for="file-input">
-            <input class="visually-hidden" id="file-input" type="file" name="file" accept=".csv,.xlsx" aria-label="Выбрать таблицу CSV или XLSX" aria-describedby="file-name file-status">
-            <span class="upload-icon" aria-hidden="true"></span>
-            <span class="upload-title">Выбрать файл</span>
-            <span class="file-name" id="file-name">или перетащите CSV или XLSX</span>
-          </label>
-          <p class="feedback" id="file-status" aria-live="polite"></p>
-          <button class="button button-secondary report-button" id="download-errors" type="button" hidden>Скачать отчёт об ошибках</button>
-          <button class="button button-secondary sample-button" id="demo-button" type="button">Загрузить пример Росстата</button>
-
-          <div class="region-field">
+      <form id="passport-form">
+        <div class="input-row">
+          <div class="field">
+            <label for="file-input">Таблица CSV или XLSX</label>
+            <div class="file-control" id="drop-zone">
+              <input class="visually-hidden" id="file-input" type="file" name="file" accept=".csv,.xlsx" aria-describedby="file-name file-status">
+              <label class="file-picker" for="file-input">Выбрать файл</label>
+              <span class="file-name" id="file-name">Файл не выбран</span>
+            </div>
+          </div>
+          <div class="field">
             <label for="region-select">Регион</label>
             <select id="region-select" name="region" required disabled>
               <option value="">Сначала загрузите таблицу</option>
             </select>
           </div>
-
-          <button class="button button-primary" id="submit-button" type="submit" disabled>Сформировать паспорт</button>
-          <p class="feedback" id="app-message" role="status" aria-live="polite"></p>
-        </form>
-
-        <details class="format-details">
-          <summary>Формат таблицы</summary>
-          <p>В первой строке укажите <code>region</code>, <code>year</code>, <code>indicator</code> и <code>value</code>. Для численности населения укажите показатель <code>population</code> и значение в людях. В XLSX читается первый лист.</p>
-        </details>
-      </section>
-
-      <section class="panel result-panel" aria-label="Результат расчёта">
-        <div class="empty-state" id="empty-state">
-          <div class="empty-chart" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-          <h2>Паспорт пока не сформирован</h2>
-          <p>Загрузите таблицу или откройте пример, затем выберите регион.</p>
+          <button class="submit-button" id="submit-button" type="submit" disabled>Сформировать паспорт</button>
         </div>
 
-        <div class="passport-result" id="passport-result" hidden>
-          <div class="result-header">
-            <h2 id="result-title">Паспорт региона</h2>
-            <p id="result-summary"></p>
-          </div>
-
-          <div class="table-shell" role="region" aria-label="Таблица показателей" tabindex="0">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Показатель</th>
-                  <th scope="col">Год</th>
-                  <th scope="col">Значение</th>
-                  <th scope="col">К прошлому году</th>
-                  <th scope="col">Место</th>
-                  <th scope="col">На душу населения</th>
-                </tr>
-              </thead>
-              <tbody id="result-body"></tbody>
-            </table>
-          </div>
-          <p class="result-note">Место рассчитано среди сопоставимых территорий в загруженной таблице.</p>
+        <div class="file-actions">
+          <button class="text-button" id="demo-button" type="button">Загрузить пример Росстата</button>
+          <button class="text-button" id="download-errors" type="button" hidden>Скачать отчёт об ошибках</button>
         </div>
-      </section>
-    </div>
+        <p class="feedback" id="file-status" aria-live="polite"></p>
+        <p class="feedback" id="app-message" role="status" aria-live="polite"></p>
+      </form>
+
+      <details class="format-details">
+        <summary>Формат таблицы</summary>
+        <p>В первой строке укажите <code>region</code>, <code>year</code>, <code>indicator</code> и <code>value</code>. Для численности населения укажите показатель <code>population</code> и значение в людях. В XLSX читается первый лист.</p>
+      </details>
+    </section>
+
+    <section class="section" aria-label="Результат расчёта">
+      <div id="empty-state">
+        <h2>Результат</h2>
+        <p class="note">Здесь появится паспорт выбранного региона.</p>
+      </div>
+
+      <div id="passport-result" hidden>
+        <div class="result-header">
+          <h2 id="result-title">Паспорт региона</h2>
+          <p class="note" id="result-summary"></p>
+        </div>
+
+        <div class="table-shell" role="region" aria-label="Таблица показателей" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Показатель</th>
+                <th scope="col">Год</th>
+                <th scope="col">Значение</th>
+                <th scope="col">К прошлому году</th>
+                <th scope="col">Место</th>
+                <th scope="col">На душу населения</th>
+              </tr>
+            </thead>
+            <tbody id="result-body"></tbody>
+          </table>
+        </div>
+        <p class="note table-note">Место рассчитано среди сопоставимых территорий в загруженной таблице.</p>
+      </div>
+    </section>
   </main>
 </body>
 </html>
