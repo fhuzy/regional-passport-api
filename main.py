@@ -2,14 +2,17 @@ import csv
 from contextlib import closing
 from itertools import islice
 from pathlib import Path
+from typing import Annotated
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from openpyxl.utils.exceptions import InvalidFileException
 
-from cleaning import TableHeaderError, clean_table
+from cleaning import CleanedTable, TableHeaderError, clean_table
+from passport import build_passport
+from regions import normalize_region
 from table_reader import iter_csv_rows, iter_xlsx_rows
 
 
@@ -47,17 +50,36 @@ def preview(file: UploadFile):
         return {"columns": columns, "rows": list(islice(rows, 5))}
 
 
-@app.post("/clean", summary="Очистить таблицу и собрать отчёт об ошибках")
-def clean(file: UploadFile, download_errors: bool = False):
+def read_cleaned_table(file: UploadFile) -> CleanedTable:
     try:
         with closing(uploaded_rows(file)) as rows:
-            result = clean_table(rows)
+            return clean_table(rows)
     except TableHeaderError as error:
         raise HTTPException(422, str(error)) from error
 
+
+@app.post("/clean", summary="Очистить таблицу и собрать отчёт об ошибках")
+def clean(file: UploadFile, download_errors: bool = False):
+    result = read_cleaned_table(file)
     if download_errors:
         return JSONResponse(
             result["errors"],
             headers={"Content-Disposition": 'attachment; filename="row-errors.json"'},
         )
     return result
+
+
+@app.post("/passport", summary="Рассчитать экономический паспорт региона")
+def passport(file: UploadFile, region: Annotated[str, Form()]):
+    region_name = normalize_region(region)
+    if region_name is None:
+        raise HTTPException(422, "Укажи название региона из справочника.")
+
+    table = read_cleaned_table(file)
+    indicators = build_passport(table["records"], region_name)
+    if not indicators:
+        raise HTTPException(
+            404,
+            {"message": f"В таблице нет корректных строк для региона «{region_name}».", "errors": table["errors"]},
+        )
+    return {"region": region_name, "indicators": indicators, "errors": table["errors"]}

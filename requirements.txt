@@ -1,4 +1,5 @@
 fastapi
 openpyxl
+pandas
 python-multipart
 uvicorn
