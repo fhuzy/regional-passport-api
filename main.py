@@ -7,7 +7,8 @@ from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
 from fastapi import FastAPI, Form, HTTPException, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from openpyxl.utils.exceptions import InvalidFileException
 
 from cleaning import CleanedTable, TableHeaderError, clean_table
@@ -16,7 +17,21 @@ from regions import normalize_region
 from table_reader import iter_csv_rows, iter_xlsx_rows
 
 
+PROJECT_DIR = Path(__file__).resolve().parent
+WEB_DIR = PROJECT_DIR / "web"
+
 app = FastAPI(title="Мини-паспорт региона")
+app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+
+@app.get("/", include_in_schema=False)
+async def home() -> FileResponse:
+    return FileResponse(WEB_DIR / "index.html")
+
+
+@app.get("/example.csv", include_in_schema=False)
+async def example_csv() -> FileResponse:
+    return FileResponse(PROJECT_DIR / "data" / "example_rosstat.csv", media_type="text/csv")
 
 
 @app.get("/health", summary="Проверка работы сервиса")
