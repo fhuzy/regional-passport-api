@@ -1,9 +1,10 @@
 import math
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 import pandas as pd
 
 from cleaning import Record
+from indicators import INDICATORS, Indicator
 
 
 POPULATION = "population"
@@ -25,6 +26,8 @@ class PassportRow(TypedDict):
     year: int
     value: float
     change_percent: float | None
+    change_value: NotRequired[float | None]
+    change_unit: NotRequired[str]
     rank: int | None
     compared_regions: int
     per_capita: float | None
@@ -47,7 +50,9 @@ def build_passport(records: list[Record], region: str) -> list[PassportRow]:
         has_component = table["region"].isin(components).groupby(group_keys).transform("any")
         excluded |= table["region"].eq(oblast) & has_component
 
-    ranking = table["value"].mask(excluded).groupby(group_keys)
+    ascending = {code for code, indicator in INDICATORS.items() if indicator.ascending}
+    rank_values = table["value"].where(~table["indicator"].isin(ascending), -table["value"])
+    ranking = rank_values.mask(excluded).groupby(group_keys)
     table["rank"] = ranking.rank(ascending=False, method="min")
     table["compared_regions"] = ranking.transform("count")
     selected = table.loc[table["region"].eq(region)]
@@ -56,6 +61,7 @@ def build_passport(records: list[Record], region: str) -> list[PassportRow]:
     previous = selected[["indicator", "year", "value"]].rename(columns={"value": "previous_value"})
     previous["year"] += 1
     selected = selected.merge(previous, on=["indicator", "year"], how="left")
+    selected["difference"] = selected["value"] - selected["previous_value"]
     prior = selected["previous_value"].where(selected["previous_value"].ne(0))
     difference = selected["value"] - prior
     change = difference / prior
@@ -69,18 +75,25 @@ def build_passport(records: list[Record], region: str) -> list[PassportRow]:
     population = population.rename(columns={"value": "population"})
     selected = selected.merge(population, on="year", how="left")
     population_by_year = selected["population"].where(selected["population"].gt(0))
-    selected["per_capita"] = (selected["value"] / population_by_year).where(selected["indicator"].ne(POPULATION))
+    excluded_per_capita = {code for code, indicator in INDICATORS.items() if not indicator.per_capita}
+    selected["per_capita"] = (selected["value"] / population_by_year).where(~selected["indicator"].isin(excluded_per_capita))
 
     # Преобразуем числа pandas в обычные числа Python, а пропуски в JSON null.
-    return [
-        {
+    rows = []
+    for row in selected.sort_values(["indicator", "year"]).itertuples(index=False):
+        indicator = INDICATORS.get(row.indicator, Indicator(row.indicator))
+        uses_percent = indicator.change_unit == "%"
+        passport_row: PassportRow = {
             "indicator": row.indicator,
             "year": int(row.year),
             "value": float(row.value),
-            "change_percent": finite_number(row.change_percent),
+            "change_percent": finite_number(row.change_percent) if uses_percent else None,
             "rank": None if pd.isna(row.rank) else int(row.rank),
             "compared_regions": int(row.compared_regions),
             "per_capita": finite_number(row.per_capita),
         }
-        for row in selected.sort_values(["indicator", "year"]).itertuples(index=False)
-    ]
+        if not uses_percent:
+            passport_row["change_value"] = finite_number(row.difference)
+            passport_row["change_unit"] = indicator.change_unit
+        rows.append(passport_row)
+    return rows

@@ -35,10 +35,15 @@
               <option value="">Сначала загрузите таблицу</option>
             </select>
           </div>
+          <div class="field" id="year-field" hidden>
+            <label for="year-select">Год</label>
+            <select id="year-select" disabled></select>
+          </div>
           <button class="submit-button" id="submit-button" type="submit" disabled>Сформировать паспорт</button>
         </div>
 
         <div class="file-actions">
+          <button class="text-button" id="github-button" type="button">Загрузить данные с GitHub</button>
           <button class="text-button" id="demo-button" type="button">Загрузить пример Росстата</button>
           <button class="text-button" id="download-errors" type="button" hidden>Скачать отчёт об ошибках</button>
         </div>
@@ -63,32 +68,7 @@
         <p class="note">Здесь появится паспорт выбранного региона.</p>
       </div>
 
-      <div id="passport-result" hidden>
-        <div class="result-header">
-          <div>
-            <h2 id="result-title">Паспорт региона</h2>
-            <p class="note" id="result-summary"></p>
-          </div>
-          <button class="text-button" id="download-passport" type="button">Скачать паспорт в CSV</button>
-        </div>
-
-        <div class="table-shell" role="region" aria-label="Таблица показателей" tabindex="0">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Показатель</th>
-                <th scope="col">Год</th>
-                <th scope="col">Значение</th>
-                <th scope="col">К прошлому году</th>
-                <th scope="col">Место</th>
-                <th scope="col">На душу населения</th>
-              </tr>
-            </thead>
-            <tbody id="result-body"></tbody>
-          </table>
-        </div>
-        <p class="note table-note">Место рассчитано среди сопоставимых территорий в загруженной таблице.</p>
-      </div>
+      <div id="passport-result" hidden></div>
     </section>
   </main>
 </body>

@@ -114,6 +114,10 @@ h2 {
   margin-top: 14px;
 }
 
+.input-row.with-year {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content max-content;
+}
+
 .field {
   display: grid;
   gap: 5px;
@@ -352,6 +356,31 @@ tbody tr:last-child td {
   margin-top: 9px;
 }
 
+.sector-structure {
+  margin-top: 20px;
+}
+
+.sector-structure h3 {
+  margin-bottom: 8px;
+  font-size: 1.05rem;
+}
+
+.sector-structure summary {
+  padding-block: 5px;
+  font-weight: 600;
+}
+
+.sector-structure .table-shell {
+  margin-block: 5px 9px;
+}
+
+.sector-share meter {
+  display: block;
+  width: 7rem;
+  margin-inline: auto;
+  accent-color: var(--accent);
+}
+
 @media (max-width: 700px) {
   .page-width {
     width: calc(100% - 26px);
@@ -365,7 +394,7 @@ tbody tr:last-child td {
     padding: 14px;
   }
 
-  .input-row {
+  .input-row, .input-row.with-year {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }

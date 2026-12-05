@@ -9,6 +9,7 @@ from openpyxl import Workbook
 from cleaning import Record, TableHeaderError, clean_table
 from passport import build_passport
 from table_reader import iter_csv_rows, iter_xlsx_rows
+from web_result import make_passport_csv
 
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -111,6 +112,26 @@ class ImportTests(unittest.TestCase):
 
 
 class PassportTests(unittest.TestCase):
+    def test_csv_export_preserves_text_as_text(self):
+        result = {
+            "region": CHELYABINSK,
+            "indicators": [{
+                "indicator": '=1+1; "пример"',
+                "year": 2024,
+                "value": 12.5,
+                "change_percent": None,
+                "rank": 1,
+                "compared_regions": 1,
+                "per_capita": None,
+            }],
+        }
+        csv_text = make_passport_csv(result)
+        self.assertTrue(csv_text.startswith("\ufeff"))
+        row, = csv.DictReader(StringIO(csv_text.lstrip("\ufeff")), delimiter=";")
+        self.assertEqual(row["Показатель"], "'=1+1; \"пример\"")
+        self.assertEqual(row["Значение"], "12,5")
+        self.assertEqual(row["На душу населения"], "")
+
     def test_change_uses_previous_calendar_year_and_per_capita_uses_same_region(self):
         records = [
             record(KURGAN, 2021, TURNOVER, 100),

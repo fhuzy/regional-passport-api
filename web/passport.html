@@ -1,0 +1,73 @@
+<div class="result-header">
+  <div>
+    <h2 id="result-title">{{ result.region | e }}</h2>
+    <p class="note" id="result-summary">{{ summary }}</p>
+  </div>
+  <button class="text-button" id="download-passport" type="button">Скачать паспорт в CSV</button>
+</div>
+{% if rows %}
+
+<div class="table-shell" role="region" aria-label="Таблица показателей" tabindex="0">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Показатель</th>
+        <th scope="col">Год</th>
+        <th scope="col">Значение</th>
+        <th scope="col">К прошлому году</th>
+        <th scope="col">Место</th>
+        <th scope="col">На душу населения</th>
+      </tr>
+    </thead>
+    <tbody id="result-body">
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.name | e }}</td>
+        <td>{{ row.year }}</td>
+        <td>{{ row.value }}</td>
+        <td class="metric-change"{% if row.direction %} data-direction="{{ row.direction }}"{% endif %}>{{ row.change }}</td>
+        <td>{{ row.rank }}</td>
+        <td>{{ row.per_capita }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if structure %}
+<section class="sector-structure" aria-labelledby="structure-title">
+  <h3 id="structure-title">{{ structure_label }}</h3>
+  {% for year, items in structure.items() %}
+  <details{% if loop.first %} open{% endif %}>
+    <summary>{{ year }}</summary>
+    <div class="table-shell" role="region" aria-label="Распределение по отраслям за {{ year }} год" tabindex="0">
+      <table class="sector-table">
+        <thead>
+          <tr>
+            <th scope="col">Отрасль</th>
+            <th scope="col">Доля</th>
+            <th scope="col">К прошлому году</th>
+            <th scope="col">Место по доле</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in items %}
+          <tr>
+            <td>{{ row.name }}</td>
+            <td class="sector-share">
+              {{ row.value }}
+              <meter min="0" max="100" value="{{ row.share }}" aria-hidden="true"></meter>
+            </td>
+            <td>{{ row.change }}</td>
+            <td>{{ row.rank }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% endfor %}
+</section>
+{% endif %}
+<p class="note table-note">Место рассчитано среди сопоставимых территорий в загруженной таблице.</p>

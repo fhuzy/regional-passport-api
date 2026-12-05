@@ -7,28 +7,33 @@ from typing import Annotated
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
-from fastapi import FastAPI, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from openpyxl.utils.exceptions import InvalidFileException
 
 from cleaning import CleanedTable, TableHeaderError, clean_table
+from github_data import add_supplement, github_dataset, supplementary_dataset
 from passport import build_passport
 from regions import normalize_region
 from table_reader import iter_csv_rows, iter_xlsx_rows
+from web_result import make_passport_csv, passport_context
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
 WEB_DIR = PROJECT_DIR / "web"
 HeaderRow = Annotated[int, Query(ge=1, le=maxsize, description="Номер строки заголовка")]
+SelectedYear = Annotated[int | None, Query(ge=1000, le=9999, description="Год паспорта")]
 
 app = FastAPI(title="Мини-паспорт региона")
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+templates = Jinja2Templates(directory=WEB_DIR)
 
 
 @app.get("/", include_in_schema=False)
-async def home() -> FileResponse:
-    return FileResponse(WEB_DIR / "index.html")
+def home(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(request, "index.html")
 
 
 @app.get("/example.csv", include_in_schema=False)
@@ -45,6 +50,16 @@ async def example_wide_csv() -> FileResponse:
 async def health() -> dict[str, str]:
     # Этот маршрут позволяет проверить запуск сервиса без загрузки данных.
     return {"status": "ok"}
+
+
+@app.get("/github-rosstat.csv", summary="Скачать общую таблицу Росстата с GitHub")
+def github_rosstat_csv() -> Response:
+    content, mode = github_dataset()
+    supplement, supplement_mode = supplementary_dataset()
+    return Response(
+        add_supplement(content, supplement), media_type="text/csv",
+        headers={"X-Regional-Source": mode, "X-Supplement-Source": supplement_mode},
+    )
 
 
 def uploaded_rows(file: UploadFile, header_row: int = 1):
@@ -91,17 +106,59 @@ def clean(file: UploadFile, download_errors: bool = False, header_row: HeaderRow
     return result
 
 
-@app.post("/passport", summary="Рассчитать экономический паспорт региона")
-def passport(file: UploadFile, region: Annotated[str, Form()], header_row: HeaderRow = 1):
+def passport_result(file: UploadFile, region: str, header_row: int, year: int | None = None):
     region_name = normalize_region(region)
     if region_name is None:
         raise HTTPException(422, "Укажи название региона из справочника.")
 
     table = read_cleaned_table(file, header_row)
     indicators = build_passport(table["records"], region_name)
+    if year is not None:
+        # Сначала рассчитываем динамику на всём ряду, затем выбираем год для показа.
+        indicators = [row for row in indicators if row["year"] == year]
     if not indicators:
         raise HTTPException(
             404,
             {"message": f"В таблице нет корректных строк для региона «{region_name}».", "errors": table["errors"]},
         )
     return {"region": region_name, "indicators": indicators, "errors": table["errors"]}
+
+
+@app.post("/passport", summary="Рассчитать экономический паспорт региона")
+def passport(file: UploadFile, region: Annotated[str, Form()], header_row: HeaderRow = 1, year: SelectedYear = None):
+    return passport_result(file, region, header_row, year)
+
+
+@app.post("/ui/clean", include_in_schema=False)
+def dataset_info(file: UploadFile, header_row: HeaderRow = 1, include_years: bool = False):
+    result = read_cleaned_table(file, header_row)
+    info = {
+        "regions": sorted({record["region"] for record in result["records"]}),
+        "record_count": len(result["records"]),
+        "error_count": len(result["errors"]),
+    }
+    if include_years:
+        years = {}
+        for record in result["records"]:
+            years.setdefault(record["region"], set()).add(record["year"])
+        info["years"] = {region: sorted(region_years, reverse=True) for region, region_years in years.items()}
+    return info
+
+
+@app.post("/ui/passport", response_class=HTMLResponse, include_in_schema=False)
+def passport_view(
+    request: Request, file: UploadFile, region: Annotated[str, Form()],
+    header_row: HeaderRow = 1, year: SelectedYear = None,
+):
+    result = passport_result(file, region, header_row, year)
+    return templates.TemplateResponse(request, "passport.html", passport_context(result))
+
+
+@app.post("/ui/passport.csv", include_in_schema=False)
+def passport_csv(file: UploadFile, region: Annotated[str, Form()], header_row: HeaderRow = 1, year: SelectedYear = None):
+    result = passport_result(file, region, header_row, year)
+    return Response(
+        make_passport_csv(result),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="passport.csv"'},
+    )
